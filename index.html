@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sổ Công">
+<title>Sổ Công Theo Ngày</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
+<style>
+/* Bố cục: tiền tháng ở trên, lịch tháng kiểu sổ chấm công ở giữa, mỗi ô một ngày. */
+:root{
+  --bg:#e9eef0; --card:#ffffff; --ink:#12262e; --muted:#52676f; --line:#cbd6da;
+  --in:#0b6e69; --half:#c5e5e1; --off:#f6d9d5; --danger:#b3342b; --on-accent:#ffffff; --track:#dde6e9; --warn:#fff0c2; --warn-ink:#5c4300;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:"Be Vietnam Pro",-apple-system,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e181c; --card:#17252b; --ink:#e6f0f2; --muted:#9bb1b9; --line:#2d414a;
+    --in:#45c4ba; --half:#1f4a49; --off:#523430; --danger:#ff8b7e; --on-accent:#08161a; --track:#24363e; --warn:#4a3a0c; --warn-ink:#ffe7a3;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e181c; --card:#17252b; --ink:#e6f0f2; --muted:#9bb1b9; --line:#2d414a;
+  --in:#45c4ba; --half:#1f4a49; --off:#523430; --danger:#ff8b7e; --on-accent:#08161a; --track:#24363e; --warn:#4a3a0c; --warn-ink:#ffe7a3;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 var(--body);-webkit-text-size-adjust:100%}
+.app{max-width:460px;margin:0 auto;padding:12px 12px 40px;display:flex;flex-direction:column;gap:12px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;border:1px solid var(--line);background:var(--card);border-radius:10px;min-height:44px;padding:8px 12px;font-weight:500}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--in);outline-offset:2px}
+h2{font-size:16px;font-weight:600;margin:0}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--track);padding:4px;border-radius:12px}
+.tabs button{border:0;background:transparent;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--card);color:var(--ink);font-weight:600}
+.note{background:var(--warn);color:var(--warn-ink);border-radius:10px;padding:10px 12px;font-size:14px}
+button.note{border:0;text-align:left;font-weight:600}
+.card{background:var(--card);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.view{display:flex;flex-direction:column;gap:12px}
+.month{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center}
+.month strong{font:700 28px var(--display)}
+.pay{text-align:center}
+.pay small{display:block;color:var(--muted);font-size:13px}
+.pay b.minus{color:var(--danger)}
+.pay b{display:block;font:700 52px/1.1 var(--display);color:var(--in);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.line{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:8px;font-size:15px}
+.line span:last-child{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.primary{background:var(--in);color:var(--on-accent);border-color:var(--in)}
+.big{min-height:64px;border-radius:14px;font:700 28px/1.1 var(--display)}
+.big small{display:block;font:500 13px/1.4 var(--body)}
+.week,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.week{text-align:center;font-size:12px;color:var(--muted);font-weight:600}
+.day{min-height:52px;padding:3px 0;border-radius:8px;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.day span{font-size:12px}
+.day b{font:700 20px/1.1 var(--display);min-height:22px}
+.day.full{background:var(--in);border-color:var(--in);color:var(--on-accent)}
+.day.half{background:var(--half);border-color:var(--half)}
+.day.off{background:var(--off);border-color:var(--off)}
+.day.off b{font-size:17px}
+.day.today{box-shadow:0 0 0 2px var(--ink)}
+.legend{font-size:12px;color:var(--muted);margin:0}
+.list{display:flex;flex-direction:column}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;padding:10px 0}
+.row > span:first-child{min-width:0}
+.row strong{display:block;font-weight:600;font-size:15px}
+.row small{display:block;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+.row > span:last-child{white-space:nowrap;font:600 20px var(--display);font-variant-numeric:tabular-nums}
+.empty{color:var(--muted);margin:0}
+.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.overlay{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{background:var(--card);width:100%;max-width:460px;max-height:100%;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px 24px;display:flex;flex-direction:column;gap:12px}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{min-height:56px;padding:4px;font-size:14px;line-height:1.3}
+.seg button[aria-pressed="true"]{background:var(--in);border-color:var(--in);color:var(--on-accent);font-weight:600}
+label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
+label.check{flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:15px}
+label.check input{width:22px;height:22px;flex:none;accent-color:var(--in)}
+input[type="text"],input[type="date"],textarea{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;min-height:44px;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+input.num{text-align:center;font:700 26px var(--display)}
+.preview{margin:0;text-align:center}
+.preview b{display:block;font:700 32px/1.2 var(--display);font-variant-numeric:tabular-nums}
+.preview small{color:var(--muted)}
+.error{color:var(--danger);font-size:14px;margin:0}
+.error:empty{display:none}
+.danger{color:var(--danger)}
+#sync{text-align:center;font-size:13px;color:var(--muted);min-height:20px}
+</style>
+</head>
+<body>
+<main class="app">
+  <nav class="tabs" role="tablist">
+    <button id="tab-book" role="tab">Sổ công</button>
+    <button id="tab-settings" role="tab">Cài đặt</button>
+  </nav>
+  <div class="note" id="notice" role="alert" hidden></div>
+
+  <section class="view" id="view-book">
+    <button class="note" id="need-rate" hidden>Chưa cài tiền công. Bấm vào đây để cài đặt.</button>
+    <div class="card">
+      <div class="month">
+        <button id="prev" aria-label="Tháng trước">‹</button>
+        <strong id="month"></strong>
+        <button id="next" aria-label="Tháng sau">›</button>
+      </div>
+      <div class="pay"><small id="left-label">Còn lại được nhận</small><b id="left">0 đ</b></div>
+      <div class="line"><span id="work-label">Lương</span><span id="total">0 đ</span></div>
+      <div class="line"><span>Đã ứng</span><span id="adv-total">0 đ</span></div>
+      <div class="line"><span>Ngày nghỉ</span><span id="off-count">0 ngày</span></div>
+    </div>
+    <button class="primary big" id="today-btn" disabled>Chấm công hôm nay</button>
+    <button id="adv-btn" disabled>Ứng tiền</button>
+    <div class="card">
+      <div class="week" aria-hidden="true"><span>T2</span><span>T3</span><span>T4</span><span>T5</span><span>T6</span><span>T7</span><span>CN</span></div>
+      <div class="grid" id="grid"></div>
+      <p class="legend">Bấm vào một ngày để chấm hoặc sửa. 1 = cả ngày, ½ = nửa ngày, Nghỉ = ngày nghỉ.</p>
+    </div>
+    <div class="card">
+      <h2>Tiền đã ứng</h2>
+      <div class="list" id="adv-list"></div>
+    </div>
+    <div class="card">
+      <h2>Chi tiết tháng</h2>
+      <div class="list" id="list"></div>
+      <div class="actions">
+        <button class="primary" id="save-xlsx" hidden>Xuất file Excel</button>
+        <button id="copy-csv">Sao chép bảng công</button>
+      </div>
+      <textarea id="csv-text" rows="6" readonly hidden aria-label="Nội dung bảng công"></textarea>
+    </div>
+  </section>
+
+  <section class="view" id="view-settings" hidden>
+    <form class="card" id="settings" novalidate>
+      <h2>Mức tiền</h2>
+      <label>Tiền một ngày công (đồng)<input class="num" type="text" inputmode="numeric" id="s-day" placeholder="0" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" id="s-apply" checked><span id="s-apply-text"></span></label>
+      <p class="legend">Các tháng khác giữ nguyên mức tiền đã chấm. Nếu tăng lương giữa tháng, hãy bỏ dấu chọn ở trên.</p>
+      <button class="primary" type="submit" id="s-save" disabled>Lưu cài đặt</button>
+    </form>
+  </section>
+
+  <div id="sync" role="status">Đang tải dữ liệu…</div>
+</main>
+
+<div class="overlay" id="editor" hidden>
+  <form class="sheet" id="form" novalidate>
+    <h2 id="e-title"></h2>
+    <div class="seg" role="group" aria-label="Số công">
+      <button type="button" data-c="1">Cả ngày<br>1 công</button>
+      <button type="button" data-c="0.5">Nửa ngày<br>0,5 công</button>
+      <button type="button" data-c="0">Nghỉ<br>0 công</button>
+    </div>
+    <label>Ghi chú<textarea id="f-note" rows="2" maxlength="200" placeholder="Ví dụ: công trình A, nghỉ phép"></textarea></label>
+    <p class="preview"><b id="e-pay"></b></p>
+    <p class="error" id="e-error" role="alert"></p>
+    <button class="primary" type="submit" id="e-save">Lưu</button>
+    <button type="button" id="e-cancel">Huỷ</button>
+    <button type="button" class="danger" id="e-delete">Xoá chấm công ngày này</button>
+  </form>
+</div>
+
+<div class="overlay" id="adv-editor" hidden>
+  <form class="sheet" id="adv-form" novalidate>
+    <h2 id="a-title">Ứng tiền</h2>
+    <label>Ngày ứng<input type="date" id="a-date"></label>
+    <label>Số tiền ứng (đồng)<input class="num" type="text" inputmode="numeric" id="a-amount" placeholder="0" autocomplete="off"></label>
+    <label>Ghi chú<textarea id="a-note" rows="2" maxlength="200" placeholder="Ví dụ: ứng tiền mặt"></textarea></label>
+    <p class="error" id="a-error" role="alert"></p>
+    <button class="primary" type="submit" id="a-save">Lưu</button>
+    <button type="button" id="a-cancel">Huỷ</button>
+    <button type="button" class="danger" id="a-delete">Xoá lần ứng này</button>
+  </form>
+</div>
+
+<script>
+/* Bản độc lập: khi không chạy trong Claude, dữ liệu lưu ngay trên máy (localStorage) và file tải về bằng liên kết thường. */
+(function () {
+  "use strict";
+  if (window.claude) return;
+  var KEY = "so-cong-theo-ngay-v1", mem = {}, listeners = [];
+    var SEED = "{\"2026-10\":{\"days\":{\"31\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000}}},\"2026-11\":{\"days\":{\"01\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"02\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"03\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"04\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"05\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"06\":{\"c\":0,\"note\":\"\",\"r\":400000},\"07\":{\"c\":0,\"note\":\"\",\"r\":400000},\"08\":{\"c\":0,\"note\":\"\",\"r\":400000},\"09\":{\"c\":0,\"note\":\"\",\"r\":400000},\"10\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"11\":{\"c\":0,\"note\":\"\",\"r\":400000},\"12\":{\"c\":0.5,\"note\":\"A Tửu\",\"r\":400000},\"13\":{\"c\":0.5,\"note\":\"A Tửu\",\"r\":400000},\"14\":{\"c\":0,\"note\":\"\",\"r\":400000},\"15\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"16\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"17\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"18\":{\"c\":0.5,\"note\":\"A Tửu\",\"r\":400000},\"19\":{\"c\":0,\"note\":\"\",\"r\":400000},\"20\":{\"c\":0.5,\"note\":\"A Trần\",\"r\":400000},\"21\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"22\":{\"c\":0.5,\"note\":\"A Trần\",\"r\":400000},\"23\":{\"c\":0,\"note\":\"\",\"r\":400000},\"24\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"25\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"26\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"27\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"28\":{\"c\":1,\"note\":\"A Tửu/ A Trần\",\"r\":400000},\"29\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"30\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000}}},\"2026-12\":{\"days\":{\"01\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"02\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"03\":{\"c\":1,\"note\":\"A Tửu - A Trần\",\"r\":400000},\"04\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"05\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"06\":{\"c\":1,\"note\":\"A Trần - A Tửu\",\"r\":400000},\"07\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"08\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"09\":{\"c\":0,\"note\":\"\",\"r\":400000},\"10\":{\"c\":0,\"note\":\"\",\"r\":400000},\"11\":{\"c\":0,\"note\":\"\",\"r\":400000}}},\"settings\":{\"day\":400000},\"ung-2026-11\":{\"list\":[{\"amount\":3000000,\"d\":\"04\",\"id\":\"mwyec71sgoqsg7\",\"note\":\"Tiền mặt\"}]},\"ung-2026-12\":{\"list\":[{\"amount\":2000000,\"d\":\"06\",\"id\":\"mxc10cu3j4a224\",\"note\":\"Tiền mặt\"}]}}"; // dữ liệu chuyển từ bản Claude, chỉ dùng khi máy chưa có dữ liệu
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY) || SEED) || {}; } catch (e) { return mem; }
+  }
+  function store(all) {
+    mem = all;
+    try { localStorage.setItem(KEY, JSON.stringify(all)); }
+    catch (e) { var err = new Error("quota"); err.code = "quota_exceeded"; throw err; }
+  }
+  function snapshot() {
+    var all = load();
+    return { metadata: { fromCache: false }, docs: Object.keys(all).map(function (id) { return { id: id, data: function () { return JSON.parse(JSON.stringify(all[id])); } }; }) };
+  }
+  var db = { collection: function () { return {
+    doc: function (key) { return { set: async function (value) {
+      var all = load(); all[key] = JSON.parse(JSON.stringify(value)); store(all);
+      listeners.forEach(function (f) { setTimeout(function () { f(snapshot()); }, 0); });
+    } }; },
+    onSnapshot: function (ok) { listeners.push(ok); setTimeout(function () { ok(snapshot()); }, 0); }
+  }; } };
+  var downloads = { save: async function (req) {
+    var blob = req.data instanceof Blob ? req.data : new Blob([req.data], { type: "text/plain;charset=utf-8" });
+    var url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.download = req.filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    return { status: "saved" };
+  } };
+  window.claude = { use: async function (name) {
+    return name === "db" ? db : name === "user" ? { id: async function () { return "local"; } } : name === "downloads" ? downloads : null;
+  } };
+})();
+</script>
+<script>
+(function () {
+  "use strict";
+  var WEEKDAYS = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+  var $ = function (id) { return document.getElementById(id); };
+  var all = function (q) { return Array.prototype.slice.call(document.querySelectorAll(q)); };
+
+  var months = {};                 // "YYYY-MM" -> { "DD": {c, note, r} }
+  var advances = {};               // "YYYY-MM" -> [ {id, d, amount, note} ], lưu riêng ở bản ghi "ung-YYYY-MM"
+  var advEditing = null, advArmed = false;
+  var rates = { day: 0 };
+  var db = null, downloads = null, basePath = "";
+  var ready = false, busy = false, dirty = false;
+  var tab = "book";
+  var month = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  var editing = null, deleteArmed = false;
+
+  /* ---------- Định dạng ---------- */
+  function pad(n) { return String(n).padStart(2, "0"); }
+  function monthKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1); }
+  function monthText() { return (month.getMonth() + 1) + "/" + month.getFullYear(); }
+  function dayTitle(d) { return WEEKDAYS[d.getDay()] + ", " + pad(d.getDate()) + "/" + pad(d.getMonth() + 1); }
+  function group(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+  function money(n) { return group(n) + " đ"; }
+  function num(n) { return String(Math.round(n * 100) / 100).replace(".", ","); }
+  function digits(text) { return Number(String(text).replace(/\D/g, "").slice(0, 10)) || 0; }
+  /* ---------- Tính tiền ---------- */
+  // Ngày chấm khi chưa cài tiền (r = 0) thì tạm tính theo mức hiện tại.
+  function pay(e) { return Math.round(e.c * (e.r || rates.day)); }
+  function entries() {
+    var days = months[monthKey(month)] || {};
+    return Object.keys(days).sort().map(function (d) {
+      return { date: new Date(month.getFullYear(), month.getMonth(), Number(d)), e: days[d] };
+    });
+  }
+  function totals() {
+    return entries().reduce(function (t, x) {
+      t.c += x.e.c; t.all += pay(x.e);
+      return t;
+    }, { c: 0, all: 0 });
+  }
+  function monthAdvances() {
+    return (advances[monthKey(month)] || []).slice().sort(function (a, b) { return a.d.localeCompare(b.d); });
+  }
+  function advanceSum(list) { return list.reduce(function (t, a) { return t + a.amount; }, 0); }
+  function signed(n) { return (n < 0 ? "−" : "") + money(Math.abs(n)); }
+
+  /* ---------- Lưu trữ ---------- */
+  async function write(key, data) {
+    var ref = db.collection(basePath).doc(key);
+    try {
+      await ref.set(data);
+    } catch (e) {
+      if (!e || e.code !== "unavailable") throw e;
+      await new Promise(function (r) { setTimeout(r, 800 + Math.random() * 700); });
+      await ref.set(data);
+    }
+  }
+
+  async function save(job) {
+    if (!ready || busy) return false;
+    busy = true;
+    notice("");
+    $("sync").textContent = "Đang lưu…";
+    render();
+    var slow = setTimeout(function () { notice("Chưa lưu được lên máy chủ. Kiểm tra mạng và giữ trang này mở."); }, 10000);
+    var ok = false;
+    try {
+      await job();
+      ok = true;
+      notice("");
+      var d = new Date();
+      $("sync").textContent = "Đã lưu lúc " + pad(d.getHours()) + ":" + pad(d.getMinutes());
+    } catch (e) {
+      $("sync").textContent = "";
+      notice(e && e.code === "quota_exceeded"
+        ? "Bộ nhớ trình duyệt đầy hoặc đang bị chặn (chế độ riêng tư), chưa lưu được."
+        : "Chưa lưu được. Kiểm tra mạng rồi thử lại.");
+    }
+    clearTimeout(slow);
+    busy = false;
+    render();
+    return ok;
+  }
+
+  /* ---------- Hiển thị ---------- */
+  function el(tag, text, cls) {
+    var node = document.createElement(tag);
+    if (text !== undefined) node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  }
+  function notice(text) { $("notice").textContent = text; $("notice").hidden = !text; }
+  function isOff(e) { return !e.c; }
+  function summary(e) { return e.c === 1 ? "1 công" : e.c === 0.5 ? "0,5 công" : "Nghỉ"; }
+  function isFuture(date) { return date > new Date(); }
+  function lastMonth() { var n = new Date(); return monthKey(new Date(n.getFullYear(), n.getMonth() + 1, 1)); }
+  function render() {
+    var now = new Date(), t = totals(), list = entries(), days = months[monthKey(month)] || {};
+    var off = !ready || busy;
+    $("view-book").hidden = tab !== "book";
+    $("view-settings").hidden = tab !== "settings";
+    $("tab-book").setAttribute("aria-selected", tab === "book");
+    $("tab-settings").setAttribute("aria-selected", tab === "settings");
+    $("need-rate").hidden = !ready || rates.day > 0;
+
+    $("month").textContent = "Tháng " + monthText();
+    $("next").disabled = monthKey(month) >= lastMonth();
+    $("total").textContent = money(t.all);
+    var advList = monthAdvances(), advanced = advanceSum(advList), left = t.all - advanced;
+    $("adv-total").textContent = money(advanced);
+    $("left").textContent = signed(left);
+    $("left").classList.toggle("minus", left < 0);
+    $("left-label").textContent = left < 0 ? "Đã ứng vượt lương" : "Còn lại được nhận";
+    $("adv-btn").disabled = !ready || busy;
+    $("adv-list").replaceChildren();
+    advList.slice().reverse().forEach(function (a) {
+      var row = el("button", undefined, "row");
+      row.type = "button";
+      row.disabled = !ready || busy;
+      var info = el("span");
+      info.appendChild(el("strong", dayTitle(new Date(month.getFullYear(), month.getMonth(), Number(a.d)))));
+      if (a.note) info.appendChild(el("small", a.note));
+      row.append(info, el("span", money(a.amount)));
+      row.addEventListener("click", function () { openAdvance(monthKey(month), a); });
+      $("adv-list").appendChild(row);
+    });
+    if (!advList.length) $("adv-list").appendChild(el("p", ready ? "Tháng này chưa ứng lần nào." : "Đang tải dữ liệu…", "empty"));
+    $("work-label").textContent = "Lương " + num(t.c) + " công";
+    $("off-count").textContent = list.filter(function (x) { return isOff(x.e); }).length + " ngày";
+
+    var today = (months[monthKey(now)] || {})[pad(now.getDate())];
+    var btn = $("today-btn");
+    btn.replaceChildren(document.createTextNode(today ? "Sửa công hôm nay" : "Chấm công hôm nay"));
+    btn.appendChild(el("small", dayTitle(now) + (today ? " · " + summary(today) : "")));
+    btn.disabled = off;
+
+    $("grid").replaceChildren();
+    var blanks = (month.getDay() + 6) % 7;
+    for (var i = 0; i < blanks; i++) $("grid").appendChild(el("span"));
+    var last = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    for (var n = 1; n <= last; n++) {
+      (function (date) {
+        var e = days[pad(date.getDate())];
+        var isToday = date.toDateString() === now.toDateString();
+        var cell = el("button", undefined, "day" + (!e ? "" : e.c === 1 ? " full" : e.c === 0.5 ? " half" : isOff(e) ? " off" : "") + (isToday ? " today" : ""));
+        cell.type = "button";
+        cell.disabled = off;
+        cell.setAttribute("aria-label", dayTitle(date) + ": " + (e ? summary(e) : "chưa chấm"));
+        cell.appendChild(el("span", String(date.getDate())));
+        cell.appendChild(el("b", !e ? "" : e.c === 1 ? "1" : e.c === 0.5 ? "½" : "Nghỉ"));
+        cell.addEventListener("click", function () { openEditor(date); });
+        $("grid").appendChild(cell);
+      })(new Date(month.getFullYear(), month.getMonth(), n));
+    }
+
+    $("list").replaceChildren();
+    list.slice().reverse().forEach(function (x) {
+      var row = el("button", undefined, "row");
+      row.type = "button";
+      row.disabled = off;
+      var left = el("span");
+      left.appendChild(el("strong", dayTitle(x.date)));
+      left.appendChild(el("small", summary(x.e)));
+      if (x.e.note) left.appendChild(el("small", x.e.note));
+      row.append(left, el("span", money(pay(x.e))));
+      row.addEventListener("click", function () { openEditor(x.date); });
+      $("list").appendChild(row);
+    });
+    if (!list.length) $("list").appendChild(el("p", ready ? "Tháng này chưa chấm ngày nào." : "Đang tải dữ liệu…", "empty"));
+    $("copy-csv").disabled = $("save-xlsx").disabled = !list.length && !advList.length;
+
+    $("s-apply-text").textContent = "Tính lại các ngày đã chấm trong tháng " + monthText() + " theo mức mới";
+    if (!dirty) {
+      $("s-day").value = rates.day ? group(rates.day) : "";
+    }
+    $("s-save").disabled = off;
+    if (editing) check();
+    if (advEditing) checkAdvance();
+  }
+
+  /* ---------- Chấm một ngày ---------- */
+  function openEditor(date) {
+    if (!ready || busy) return;
+    var key = monthKey(date), d = pad(date.getDate());
+    var old = (months[key] || {})[d] || null;
+    editing = { key: key, d: d, old: old, future: isFuture(date), c: old ? old.c : isFuture(date) ? 0 : 1 };
+    deleteArmed = false;
+    $("e-title").textContent = dayTitle(date) + "/" + date.getFullYear();
+    $("f-note").value = old ? old.note : "";
+    $("e-delete").hidden = !old;
+    $("e-delete").textContent = "Xoá chấm công ngày này";
+    $("editor").hidden = false;
+    check();
+  }
+  function closeEditor() { editing = null; $("editor").hidden = true; }
+  function draft() {
+    var old = editing.old;
+    return { c: editing.c, note: $("f-note").value.trim(), r: (old && old.r) || rates.day };
+  }
+  function check() {
+    var e = draft(), error = "";
+    if (editing.future && !isOff(e)) error = "Ngày chưa tới chỉ ghi được là Nghỉ.";
+    all("[data-c]").forEach(function (b) {
+      b.setAttribute("aria-pressed", Number(b.dataset.c) === editing.c);
+      b.disabled = editing.future && Number(b.dataset.c) > 0;
+    });
+    $("e-pay").textContent = money(pay(e));
+    $("e-error").textContent = error;
+    $("e-save").disabled = !!error || busy;
+    return !error;
+  }
+  all("[data-c]").forEach(function (b) { b.addEventListener("click", function () { editing.c = Number(b.dataset.c); check(); }); });
+  $("f-note").addEventListener("input", check);
+  $("e-cancel").addEventListener("click", closeEditor);
+
+  // Ghi cả tháng vào một bản ghi; chỉ cập nhật màn hình sau khi lưu thành công.
+  function putDay(key, d, entry) {
+    return save(async function () {
+      var days = Object.assign({}, months[key]);
+      if (entry) days[d] = entry; else delete days[d];
+      await write(key, { days: days });
+      months[key] = days;
+    });
+  }
+  $("form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (!editing || !check()) return;
+    var held = editing, entry = draft();
+    $("editor").hidden = true;
+    editing = null;
+    var ok = await putDay(held.key, held.d, entry);
+    // Lưu lỗi thì mở lại biểu mẫu để không mất nội dung vừa nhập.
+    if (!ok) { editing = held; $("editor").hidden = false; check(); }
+  });
+  $("e-delete").addEventListener("click", function () {
+    if (!deleteArmed) { deleteArmed = true; this.textContent = "Bấm lần nữa để xoá"; return; }
+    var held = editing;
+    closeEditor();
+    putDay(held.key, held.d, null);
+  });
+
+  /* ---------- Ứng tiền ---------- */
+  function dateValue(d) { return monthKey(d) + "-" + pad(d.getDate()); }
+  function openAdvance(key, item) {
+    if (!ready || busy) return;
+    advEditing = { key: key, item: item, id: item ? item.id : Date.now().toString(36) + Math.random().toString(36).slice(2, 8) };
+    advArmed = false;
+    $("a-title").textContent = item ? "Sửa lần ứng" : "Ứng tiền";
+    $("a-date").max = dateValue(new Date());
+    $("a-date").value = item ? key + "-" + item.d : dateValue(new Date());
+    $("a-amount").value = item ? group(item.amount) : "";
+    $("a-note").value = item ? item.note : "";
+    $("a-delete").hidden = !item;
+    $("a-delete").textContent = "Xoá lần ứng này";
+    $("adv-editor").hidden = false;
+    checkAdvance();
+  }
+  function closeAdvance() { advEditing = null; $("adv-editor").hidden = true; }
+  function checkAdvance() {
+    var date = $("a-date").value, error = "";
+    if (!/^\d{4}-\d\d-\d\d$/.test(date)) error = "Hãy chọn ngày ứng.";
+    else if (date > dateValue(new Date())) error = "Ngày ứng không được ở tương lai.";
+    $("a-error").textContent = error;
+    $("a-save").disabled = !!error || !digits($("a-amount").value) || busy;
+    return !$("a-save").disabled;
+  }
+  // Ghi vào tháng mới trước, rồi mới xoá ở tháng cũ, để không mất dữ liệu giữa chừng.
+  function putAdvance(held, date, item) {
+    return save(async function () {
+      var without = function (key) { return (advances[key] || []).filter(function (a) { return a.id !== held.id; }); };
+      var target = item ? date.slice(0, 7) : null;
+      if (item) {
+        var list = without(target).concat([item]);
+        await write("ung-" + target, { list: list });
+        advances[target] = list;
+      }
+      if (held.item && held.key !== target) {
+        var rest = without(held.key);
+        await write("ung-" + held.key, { list: rest });
+        advances[held.key] = rest;
+      }
+      if (item) month = new Date(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, 1);
+    });
+  }
+  $("adv-btn").addEventListener("click", function () { openAdvance(null, null); });
+  $("a-amount").addEventListener("input", function () { var v = digits(this.value); this.value = v ? group(v) : ""; checkAdvance(); });
+  ["input", "change"].forEach(function (name) { $("a-date").addEventListener(name, checkAdvance); });
+  $("a-cancel").addEventListener("click", closeAdvance);
+  $("adv-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    if (!advEditing || !checkAdvance()) return;
+    var held = advEditing, date = $("a-date").value;
+    var item = { id: held.id, d: date.slice(8), amount: digits($("a-amount").value), note: $("a-note").value.trim() };
+    advEditing = null;
+    $("adv-editor").hidden = true;
+    var ok = await putAdvance(held, date, item);
+    if (!ok) { advEditing = held; $("adv-editor").hidden = false; checkAdvance(); }
+  });
+  $("a-delete").addEventListener("click", function () {
+    if (!advArmed) { advArmed = true; this.textContent = "Bấm lần nữa để xoá"; return; }
+    var held = advEditing;
+    closeAdvance();
+    putAdvance(held, null, null);
+  });
+
+  /* ---------- Cài đặt ---------- */
+  ["s-day"].forEach(function (id) {
+    $(id).addEventListener("input", function () {
+      dirty = true;
+      var v = digits(this.value);
+      this.value = v ? group(v) : "";
+    });
+  });
+  $("settings").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var next = { day: digits($("s-day").value) };
+    var apply = $("s-apply").checked, selected = monthKey(month);
+    var ok = await save(async function () {
+      // Cập nhật các tháng trước, rồi mới lưu mức mới.
+      var keys = Object.keys(months);
+      for (var i = 0; i < keys.length; i++) {
+        var key = keys[i], changed = false, days = {};
+        Object.keys(months[key]).forEach(function (d) {
+          var e = Object.assign({}, months[key][d]);
+          var redo = apply && key === selected;
+          var r = redo || !e.r ? next.day : e.r;
+          if (r !== e.r) { e.r = r; changed = true; }
+          days[d] = e;
+        });
+        if (changed) { await write(key, { days: days }); months[key] = days; }
+      }
+      await write("settings", next);
+      rates = next;
+    });
+    if (ok) { dirty = false; show("book"); }
+  });
+
+  /* ---------- Chuyển trang ---------- */
+  function show(name) { tab = name; $("csv-text").hidden = true; render(); window.scrollTo(0, 0); }
+  $("tab-book").addEventListener("click", function () { show("book"); });
+  $("tab-settings").addEventListener("click", function () { dirty = false; $("s-apply").checked = true; show("settings"); });
+  $("need-rate").addEventListener("click", function () { show("settings"); });
+  function move(step) { month = new Date(month.getFullYear(), month.getMonth() + step, 1); $("csv-text").hidden = true; render(); }
+  $("prev").addEventListener("click", function () { move(-1); });
+  $("next").addEventListener("click", function () { move(1); });
+  $("today-btn").addEventListener("click", function () {
+    var now = new Date();
+    month = new Date(now.getFullYear(), now.getMonth(), 1);
+    render();
+    openEditor(new Date(now.getFullYear(), now.getMonth(), now.getDate()));
+  });
+
+  /* ---------- File Excel (.xlsx là một file zip chứa XML, không nén) ---------- */
+  function crc32(bytes) {
+    var c = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) {
+      c ^= bytes[i];
+      for (var k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1));
+    }
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zip(files) {
+    var enc = new TextEncoder(), parts = [], dir = [], offset = 0, dirSize = 0;
+    var head = function (size, fields) {
+      var v = new DataView(new ArrayBuffer(size));
+      fields.forEach(function (f) { if (f[1] === 2) v.setUint16(f[0], f[2], true); else v.setUint32(f[0], f[2], true); });
+      return new Uint8Array(v.buffer);
+    };
+    files.forEach(function (file) {
+      var name = enc.encode(file[0]), data = enc.encode(file[1]), crc = crc32(data);
+      var local = head(30, [[0,4,0x04034b50],[4,2,20],[12,2,33],[14,4,crc],[18,4,data.length],[22,4,data.length],[26,2,name.length]]);
+      var central = head(46, [[0,4,0x02014b50],[4,2,20],[6,2,20],[14,2,33],[16,4,crc],[20,4,data.length],[24,4,data.length],[28,2,name.length],[42,4,offset]]);
+      parts.push(local, name, data);
+      dir.push(central, name);
+      offset += 30 + name.length + data.length;
+      dirSize += 46 + name.length;
+    });
+    var end = head(22, [[0,4,0x06054b50],[8,2,files.length],[10,2,files.length],[12,4,dirSize],[16,4,offset]]);
+    return new Blob(parts.concat(dir, [end]));
+  }
+  function xml(t) {
+    return String(t).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  // Kiểu ô: 0 thường, 1 tiêu đề, 2 đầu cột, 3 chữ, 4 số, 5 tiền, 6 chữ đậm, 7 số đậm, 8 tiền đậm
+  function sheetRows() {
+    var days = months[monthKey(month)] || {};
+    var last = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
+    var text = function (v, s) { return { v: v, s: s === undefined ? 3 : s }; };
+    var rows = [
+      [text("BẢNG CHẤM CÔNG THÁNG " + monthText(), 1)],
+      [],
+      ["Ngày", "Công", "Thành tiền", "Tiền ứng", "Ghi chú"].map(function (h) { return text(h, 2); })
+    ];
+    for (var n = 1; n <= last; n++) {
+      var e = days[pad(n)];
+      var taken = monthAdvances().filter(function (a) { return a.d === pad(n); });
+      var notes = (e && e.note ? [e.note] : []).concat(taken.filter(function (a) { return a.note; }).map(function (a) { return "Ứng: " + a.note; })).join("; ");
+      var advanceCell = taken.length ? { v: advanceSum(taken), s: 5 } : text("");
+      var row = [text(pad(n) + "/" + pad(month.getMonth() + 1) + "/" + month.getFullYear())];
+      if (e) {
+        row.push({ v: e.c, s: 4 }, { v: pay(e), s: 5 }, advanceCell, text(notes));
+      } else {
+        for (var i = 0; i < 2; i++) row.push(text(""));
+        row.push(advanceCell, text(notes));
+      }
+      rows.push(row);
+    }
+    var t = totals(), end = rows.length;
+    var sumOf = function (col, v, s) { return { v: v, f: "SUM(" + col + "4:" + col + end + ")", s: s }; };
+    rows.push([text("Tổng cộng", 6), sumOf("B", t.c, 7), sumOf("C", t.all, 8), sumOf("D", advanceSum(monthAdvances()), 8), text("", 6)]);
+    var total = rows.length;
+    var leftRow = [text("Còn lại", 6)];
+    for (var j = 1; j < 2; j++) leftRow.push(text("", 6));
+    leftRow.push({ v: t.all - advanceSum(monthAdvances()), f: "C" + total + "-D" + total, s: 8 }, text("", 6), text("", 6));
+    rows.push(leftRow);
+    return rows;
+  }
+  function xlsx() {
+    var rows = sheetRows();
+    var data = rows.map(function (row, i) {
+      return '<row r="' + (i + 1) + '">' + row.map(function (c, j) {
+        var at = ' r="' + "ABCDE".charAt(j) + (i + 1) + '" s="' + c.s + '"';
+        if (c.f) return "<c" + at + "><f>" + xml(c.f) + "</f><v>" + c.v + "</v></c>";
+        if (typeof c.v === "number") return "<c" + at + "><v>" + c.v + "</v></c>";
+        if (c.v === "") return "<c" + at + "/>";
+        return "<c" + at + ' t="inlineStr"><is><t xml:space="preserve">' + xml(c.v) + "</t></is></c>";
+      }).join("") + "</row>";
+    }).join("");
+    var top = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+    var ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    var rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    var type = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
+    var widths = [13, 10, 16, 15, 45].map(function (w, i) {
+      return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>';
+    }).join("");
+    var xf = function (font, fill, border, fmt) {
+      return '<xf numFmtId="' + fmt + '" fontId="' + font + '" fillId="' + fill + '" borderId="' + border + '" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>';
+    };
+    var styles = top + "<styleSheet " + ns + ">" +
+      '<fonts count="3"><font><sz val="11"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font><font><b/><sz val="11"/><name val="Arial"/></font></fonts>' +
+      '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFC5E5E1"/></patternFill></fill></fills>' +
+      '<borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></borders>' +
+      '<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="9">' +
+      [xf(0,0,0,0), xf(1,0,0,0), xf(2,2,1,0), xf(0,0,1,0), xf(0,0,1,0), xf(0,0,1,3), xf(2,2,1,0), xf(2,2,1,0), xf(2,2,1,3)].join("") +
+      '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    return zip([
+      ["[Content_Types].xml", top + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="' + type + 'sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="' + type + 'worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="' + type + 'styles+xml"/></Types>'],
+      ["_rels/.rels", top + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + rel + '/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ["xl/workbook.xml", top + "<workbook " + ns + ' xmlns:r="' + rel + '"><sheets><sheet name="Chấm công" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>'],
+      ["xl/_rels/workbook.xml.rels", top + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="' + rel + '/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="' + rel + '/styles" Target="styles.xml"/></Relationships>'],
+      ["xl/styles.xml", styles],
+      ["xl/worksheets/sheet1.xml", top + "<worksheet " + ns + "><cols>" + widths + "</cols><sheetData>" + data + '</sheetData><mergeCells count="1"><mergeCell ref="A1:E1"/></mergeCells><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1"/></worksheet>']
+    ]);
+  }
+
+  /* ---------- Sao chép bảng công ---------- */
+  function csv() {
+    var quote = function (t) {
+      if (/^[=+\-@]/.test(t)) t = "'" + t;
+      return '"' + t.replace(/"/g, '""') + '"';
+    };
+    var rows = ["Ngày,Công,Tiền một công,Thành tiền,Tiền ứng,Ghi chú"];
+    var days = months[monthKey(month)] || {}, advList = monthAdvances();
+    for (var n = 1; n <= 31; n++) {
+      var d = pad(n), e = days[d];
+      var taken = advList.filter(function (a) { return a.d === d; });
+      if (!e && !taken.length) continue;
+      var notes = (e && e.note ? [e.note] : []).concat(taken.filter(function (a) { return a.note; }).map(function (a) { return "Ứng: " + a.note; })).join("; ");
+      var date = d + "/" + pad(month.getMonth() + 1) + "/" + month.getFullYear();
+      var work = e ? [e.c, e.r || rates.day, pay(e)] : ["", "", ""];
+      rows.push([date].concat(work, [taken.length ? advanceSum(taken) : "", quote(notes)]).join(","));
+    }
+    var t = totals(), advanced = advanceSum(advList);
+    rows.push(["Tổng", t.c, "", t.all, advanced, ""].join(","));
+    rows.push(["Còn lại", "", "", t.all - advanced, "", ""].join(","));
+    return "\uFEFF" + rows.join("\r\n");
+  }
+  $("save-xlsx").addEventListener("click", async function () {
+    try {
+      await downloads.save({ filename: "SoCong-" + monthKey(month) + ".xlsx", data: xlsx() });
+    } catch (e) {
+      if (!e || e.code !== "declined") notice("Không tải được file Excel. Hãy mở link bằng Safari rồi thử lại.");
+    }
+  });
+  $("copy-csv").addEventListener("click", async function () {
+    var text = csv();
+    try {
+      await navigator.clipboard.writeText(text);
+      $("sync").textContent = "Đã sao chép bảng công";
+    } catch (e) {
+      $("csv-text").value = text;
+      $("csv-text").hidden = false;
+      $("csv-text").select();
+      $("sync").textContent = "Giữ vào ô chữ để sao chép";
+    }
+  });
+
+  /* ---------- Khởi động ---------- */
+  var lastDay = new Date().toDateString();
+  setInterval(function () {
+    var d = new Date().toDateString();
+    if (d !== lastDay) { lastDay = d; render(); }
+  }, 30000);
+
+  function clean(e) {
+    var c = Number(e && e.c), r = Number(e && e.r);
+    return { c: c === 1 || c === 0.5 ? c : 0, note: String((e && e.note) || ""), r: r > 0 && isFinite(r) ? r : 0 };
+  }
+
+  async function connect() {
+    var unavailable = "Không mở được nơi lưu dữ liệu. Hãy đăng nhập Claude, rồi mở lại đường link này.";
+    var fail = function (text) { notice(text); $("sync").textContent = ""; };
+    try {
+      if (!window.claude) { fail(unavailable); return; }
+      window.claude.use("downloads").then(function (d) { downloads = d; $("save-xlsx").hidden = !d; });
+      var found = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+      db = found[0];
+      var uid = db && found[1] ? await found[1].id() : null;
+      if (!uid) { fail(unavailable); return; }
+      basePath = "data/users/" + uid;
+      var timer = setTimeout(function () { notice("Chưa tải được dữ liệu. Kiểm tra kết nối mạng."); }, 10000);
+      db.collection(basePath).onSnapshot(function (snap) {
+        var next = {}, nextAdvances = {}, nextRates = { day: 0 };
+        snap.docs.forEach(function (doc) {
+          var data = doc.data() || {};
+          if (doc.id === "settings") {
+            nextRates = { day: Number(data.day) || 0 };
+          } else if (/^ung-\d{4}-\d\d$/.test(doc.id)) {
+            nextAdvances[doc.id.slice(4)] = (Array.isArray(data.list) ? data.list : []).filter(function (a) {
+              return a && typeof a.id === "string" && /^\d\d$/.test(a.d) && Number(a.amount) > 0;
+            }).map(function (a) { return { id: a.id, d: a.d, amount: Number(a.amount), note: String(a.note || "") }; });
+          } else if (/^\d{4}-\d\d$/.test(doc.id)) {
+            var days = {};
+            Object.keys(data.days || {}).forEach(function (d) { if (/^\d\d$/.test(d)) days[d] = clean(data.days[d]); });
+            next[doc.id] = days;
+          }
+        });
+        months = next;
+        advances = nextAdvances;
+        rates = nextRates;
+        // Chỉ cho chấm công khi đã có dữ liệu mới nhất, tránh ghi đè.
+        if (!snap.metadata.fromCache) {
+          if (!ready) { notice(""); $("sync").textContent = ""; }
+          ready = true;
+          clearTimeout(timer);
+        }
+        render();
+      }, function () {
+        clearTimeout(timer);
+        ready = false;
+        closeEditor();
+        closeAdvance();
+        fail("Mất kết nối với nơi lưu dữ liệu. Hãy đóng trang rồi mở lại.");
+        render();
+      });
+    } catch (e) {
+      fail(unavailable);
+    }
+  }
+
+  render();
+  connect();
+})();
+</script>
+</body>
+</html>
