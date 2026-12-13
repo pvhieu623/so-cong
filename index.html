@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sổ Công">
-<title>Sổ Công Theo Ngày</title>
+<title>Sổ Công Nhóm</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Be+Vietnam+Pro:wght@400;500;600&display=swap">
 <style>
 /* Bố cục: tiền tháng ở trên, lịch tháng kiểu sổ chấm công ở giữa, mỗi ô một ngày. */
@@ -83,7 +83,7 @@ button.note{border:0;text-align:left;font-weight:600}
 label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--muted)}
 label.check{flex-direction:row;align-items:center;gap:10px;min-height:44px;color:var(--ink);font-size:15px}
 label.check input{width:22px;height:22px;flex:none;accent-color:var(--in)}
-input[type="text"],input[type="date"],textarea{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;min-height:44px;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+input[type="text"],input[type="password"],input[type="date"],textarea{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;min-height:44px;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 input.num{text-align:center;font:700 26px var(--display)}
 .preview{margin:0;text-align:center}
 .preview b{display:block;font:700 32px/1.2 var(--display);font-variant-numeric:tabular-nums}
@@ -92,10 +92,21 @@ input.num{text-align:center;font:700 26px var(--display)}
 .error:empty{display:none}
 .danger{color:var(--danger)}
 #sync{text-align:center;font-size:13px;color:var(--muted);min-height:20px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar span{flex:1 1 100%;font-weight:600}
+.bar select{flex:1 1 150px;min-width:0;min-height:44px;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.bar button{flex:1 1 auto}
+[data-role="member"] .tabs,[data-role="member"] #need-rate{display:none !important}
 </style>
 </head>
 <body>
 <main class="app">
+  <div class="bar" id="bar" hidden>
+    <span id="bar-name"></span>
+    <select id="bar-member" aria-label="Chọn thành viên" hidden></select>
+    <button id="bar-send" hidden>Gửi Excel về mail</button>
+    <button id="bar-out">Đăng xuất</button>
+  </div>
   <nav class="tabs" role="tablist">
     <button id="tab-book" role="tab">Sổ công</button>
     <button id="tab-settings" role="tab">Cài đặt</button>
@@ -180,32 +191,29 @@ input.num{text-align:center;font:700 26px var(--display)}
   </form>
 </div>
 
+<div class="overlay" id="login" hidden>
+  <form class="sheet" id="login-form" novalidate>
+    <h2>Đăng nhập</h2>
+    <label>Tên đăng nhập<input type="text" id="login-user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+    <label>PIN hoặc mật khẩu<input type="password" id="login-pin" autocomplete="current-password"></label>
+    <p class="error" id="login-error" role="alert"></p>
+    <button class="primary" type="submit" id="login-go">Đăng nhập</button>
+  </form>
+</div>
+
 <script>
-/* Bản độc lập: khi không chạy trong Claude, dữ liệu lưu ngay trên máy (localStorage) và file tải về bằng liên kết thường. */
+/* DÁN LINK APPS SCRIPT (kết thúc bằng /exec) VÀO GIỮA HAI DẤU NGOẶC KÉP. Để trống thì trang chỉ lưu trên máy. */
+window.SOCONG_API = "";
+</script>
+<script>
+/* Lớp kết nối: nếu có SOCONG_API thì đăng nhập và lưu về Google Sheet; nếu để trống thì lưu ngay trên máy. */
 (function () {
   "use strict";
   if (window.claude) return;
-  var KEY = "so-cong-theo-ngay-v1", mem = {}, listeners = [];
-    var SEED = "{\"2026-10\":{\"days\":{\"31\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000}}},\"2026-11\":{\"days\":{\"01\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"02\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"03\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"04\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"05\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"06\":{\"c\":0,\"note\":\"\",\"r\":400000},\"07\":{\"c\":0,\"note\":\"\",\"r\":400000},\"08\":{\"c\":0,\"note\":\"\",\"r\":400000},\"09\":{\"c\":0,\"note\":\"\",\"r\":400000},\"10\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"11\":{\"c\":0,\"note\":\"\",\"r\":400000},\"12\":{\"c\":0.5,\"note\":\"A Tửu\",\"r\":400000},\"13\":{\"c\":0.5,\"note\":\"A Tửu\",\"r\":400000},\"14\":{\"c\":0,\"note\":\"\",\"r\":400000},\"15\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"16\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"17\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"18\":{\"c\":0.5,\"note\":\"A Tửu\",\"r\":400000},\"19\":{\"c\":0,\"note\":\"\",\"r\":400000},\"20\":{\"c\":0.5,\"note\":\"A Trần\",\"r\":400000},\"21\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"22\":{\"c\":0.5,\"note\":\"A Trần\",\"r\":400000},\"23\":{\"c\":0,\"note\":\"\",\"r\":400000},\"24\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"25\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"26\":{\"c\":1,\"note\":\"A Tửu\",\"r\":400000},\"27\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"28\":{\"c\":1,\"note\":\"A Tửu/ A Trần\",\"r\":400000},\"29\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"30\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000}}},\"2026-12\":{\"days\":{\"01\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"02\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"03\":{\"c\":1,\"note\":\"A Tửu - A Trần\",\"r\":400000},\"04\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"05\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"06\":{\"c\":1,\"note\":\"A Trần - A Tửu\",\"r\":400000},\"07\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"08\":{\"c\":1,\"note\":\"A Trần\",\"r\":400000},\"09\":{\"c\":0,\"note\":\"\",\"r\":400000},\"10\":{\"c\":0,\"note\":\"\",\"r\":400000},\"11\":{\"c\":0,\"note\":\"\",\"r\":400000}}},\"settings\":{\"day\":400000},\"ung-2026-11\":{\"list\":[{\"amount\":3000000,\"d\":\"04\",\"id\":\"mwyec71sgoqsg7\",\"note\":\"Tiền mặt\"}]},\"ung-2026-12\":{\"list\":[{\"amount\":2000000,\"d\":\"06\",\"id\":\"mxc10cu3j4a224\",\"note\":\"Tiền mặt\"}]}}"; // dữ liệu chuyển từ bản Claude, chỉ dùng khi máy chưa có dữ liệu
-  function load() {
-    try { return JSON.parse(localStorage.getItem(KEY) || SEED) || {}; } catch (e) { return mem; }
-  }
-  function store(all) {
-    mem = all;
-    try { localStorage.setItem(KEY, JSON.stringify(all)); }
-    catch (e) { var err = new Error("quota"); err.code = "quota_exceeded"; throw err; }
-  }
-  function snapshot() {
-    var all = load();
-    return { metadata: { fromCache: false }, docs: Object.keys(all).map(function (id) { return { id: id, data: function () { return JSON.parse(JSON.stringify(all[id])); } }; }) };
-  }
-  var db = { collection: function () { return {
-    doc: function (key) { return { set: async function (value) {
-      var all = load(); all[key] = JSON.parse(JSON.stringify(value)); store(all);
-      listeners.forEach(function (f) { setTimeout(function () { f(snapshot()); }, 0); });
-    } }; },
-    onSnapshot: function (ok) { listeners.push(ok); setTimeout(function () { ok(snapshot()); }, 0); }
-  }; } };
+  var API = String(window.SOCONG_API || "").trim();
+  var $ = function (id) { return document.getElementById(id); };
+  var pad = function (n) { return String(n).padStart(2, "0"); };
+
   var downloads = { save: async function (req) {
     var blob = req.data instanceof Blob ? req.data : new Blob([req.data], { type: "text/plain;charset=utf-8" });
     var url = URL.createObjectURL(blob), a = document.createElement("a");
@@ -213,11 +221,174 @@ input.num{text-align:center;font:700 26px var(--display)}
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
     return { status: "saved" };
   } };
+
+  function snapshotOf(docs) {
+    return { metadata: { fromCache: false }, docs: Object.keys(docs).map(function (id) {
+      return { id: id, data: function () { return JSON.parse(JSON.stringify(docs[id])); } };
+    }) };
+  }
+
+  /* ----- Chế độ lưu trên máy ----- */
+  function local() {
+    var KEY = "so-cong-theo-ngay-v1", mem = {}, listeners = [];
+    var load = function () { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { return mem; } };
+    var emit = function () { var s = snapshotOf(load()); listeners.forEach(function (f) { setTimeout(function () { f(s); }, 0); }); };
+    var db = { collection: function () { return {
+      doc: function (key) { return { set: async function (value) {
+        var all = load(); all[key] = JSON.parse(JSON.stringify(value)); mem = all;
+        try { localStorage.setItem(KEY, JSON.stringify(all)); }
+        catch (e) { var err = new Error("quota"); err.code = "quota_exceeded"; throw err; }
+        emit();
+      } }; },
+      onSnapshot: function (ok) { listeners.push(ok); setTimeout(function () { ok(snapshotOf(load())); }, 0); }
+    }; } };
+    return { db: db, user: { id: async function () { return "local"; } } };
+  }
+
+  /* ----- Chế độ máy chủ Google Sheet ----- */
+  function remote() {
+    var KEY = "socong-login-v1";
+    var session = null, target = "", docs = {}, listeners = [], failures = [], loginPromise = null;
+
+    function call(body) {
+      return fetch(API, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(body) })
+        .then(function (r) { return r.json(); })
+        .catch(function () { var e = new Error("network"); e.code = "unavailable"; throw e; });
+    }
+    function creds(extra) { return Object.assign({ user: session.user, pin: session.pin }, extra); }
+    function problem(code) { var e = new Error(code); e.code = code; return e; }
+    function words(code) {
+      return code === "bad_login" ? "Sai tên đăng nhập hoặc PIN."
+        : code === "locked" ? "Nhập sai quá nhiều lần. Hãy thử lại sau 10 phút."
+        : "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.";
+    }
+
+    async function tryLogin(user, pin) {
+      var res = await call({ action: "login", user: user, pin: pin });
+      if (!res.ok) throw problem(res.error || "server");
+      session = { user: res.me.user, pin: pin, name: res.me.name, role: res.me.role };
+      target = session.user;
+    }
+
+    function askLogin(message) {
+      return new Promise(function (resolve) {
+        $("login").hidden = false;
+        $("login-error").textContent = message || "";
+        $("login-form").onsubmit = async function (event) {
+          event.preventDefault();
+          var user = $("login-user").value.trim(), pin = $("login-pin").value.trim();
+          if (!user || !pin) { $("login-error").textContent = "Hãy nhập tên đăng nhập và PIN."; return; }
+          $("login-go").disabled = true;
+          $("login-error").textContent = "";
+          try {
+            await tryLogin(user, pin);
+            try { localStorage.setItem(KEY, JSON.stringify({ user: user, pin: pin })); } catch (e) { /* không nhớ được cũng không sao */ }
+            $("login").hidden = true;
+            $("login-pin").value = "";
+            resolve();
+          } catch (e) {
+            $("login-error").textContent = words(e.code);
+          }
+          $("login-go").disabled = false;
+        };
+      });
+    }
+
+    function showBar() {
+      document.body.setAttribute("data-role", session.role);
+      $("bar").hidden = false;
+      $("bar-name").textContent = session.name + (session.role === "admin" ? " (admin)" : "");
+      $("bar-send").hidden = session.role !== "admin";
+      $("bar-out").onclick = function () {
+        try { localStorage.removeItem(KEY); } catch (e) { /* bỏ qua */ }
+        location.reload();
+      };
+      $("bar-send").onclick = async function () {
+        var d = new Date(), month = d.getFullYear() + "-" + pad(d.getMonth() + 1);
+        $("bar-send").disabled = true;
+        $("sync").textContent = "Đang gửi Excel…";
+        try {
+          var res = await call(creds({ action: "sendReport", month: month }));
+          $("sync").textContent = res.ok ? "Đã gửi Excel tháng " + pad(d.getMonth() + 1) + "/" + d.getFullYear() + " tới " + res.to
+            : "Chưa gửi được Excel. Kiểm tra quyền gửi mail của Apps Script.";
+        } catch (e) {
+          $("sync").textContent = "Không kết nối được máy chủ.";
+        }
+        $("bar-send").disabled = false;
+      };
+    }
+
+    function fillMembers(list) {
+      var sel = $("bar-member");
+      sel.replaceChildren();
+      list.forEach(function (m) {
+        var o = document.createElement("option");
+        o.value = m.user;
+        o.textContent = m.name + " (" + m.user + ")";
+        sel.appendChild(o);
+      });
+      sel.value = target;
+      sel.hidden = list.length < 2;
+      sel.onchange = async function () {
+        var before = target;
+        target = sel.value;
+        $("sync").textContent = "Đang tải dữ liệu…";
+        try { await load(target); emit(); $("sync").textContent = ""; }
+        catch (e) { target = before; sel.value = before; $("sync").textContent = "Không tải được dữ liệu của thành viên này."; }
+      };
+    }
+
+    async function load(who) {
+      var res = await call(creds({ action: "getAll", target: who }));
+      if (!res.ok) throw problem(res.error || "server");
+      docs = res.docs || {};
+      window.SOCONG_WHO = res.target.name;
+      window.SOCONG_FILE_PART = res.target.user;
+      if (res.members && !$("bar-member").options.length) fillMembers(res.members);
+    }
+    function emit() { var s = snapshotOf(docs); listeners.forEach(function (f) { f(s); }); }
+
+    function ensureSession() {
+      if (loginPromise) return loginPromise;
+      loginPromise = (async function () {
+        var saved = null, message = "";
+        try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { /* bỏ qua */ }
+        if (saved && saved.user && saved.pin) {
+          try { await tryLogin(saved.user, saved.pin); }
+          catch (e) {
+            if (e.code === "bad_login" || e.code === "locked") { try { localStorage.removeItem(KEY); } catch (x) { /* bỏ qua */ } }
+            message = words(e.code);
+          }
+        }
+        if (!session) await askLogin(message);
+        showBar();
+        return session.user;
+      })();
+      return loginPromise;
+    }
+
+    var db = { collection: function () { return {
+      doc: function (key) { return { set: async function (value) {
+        var res = await call(creds({ action: "saveDoc", target: target, key: key, value: value }));
+        if (!res.ok) throw problem(res.error === "quota" ? "quota_exceeded" : (res.error || "server"));
+        docs[key] = JSON.parse(JSON.stringify(value));
+        setTimeout(emit, 0);
+      } }; },
+      onSnapshot: function (ok, fail) {
+        listeners.push(ok); failures.push(fail);
+        load(target).then(emit, function () { failures.forEach(function (f) { if (f) f(new Error("load")); }); });
+      }
+    }; } };
+    return { db: db, user: { id: ensureSession } };
+  }
+
+  var mode = API ? remote() : local();
   window.claude = { use: async function (name) {
-    return name === "db" ? db : name === "user" ? { id: async function () { return "local"; } } : name === "downloads" ? downloads : null;
+    return name === "db" ? mode.db : name === "user" ? mode.user : name === "downloads" ? downloads : null;
   } };
 })();
 </script>
+
 <script>
 (function () {
   "use strict";
@@ -294,7 +465,7 @@ input.num{text-align:center;font:700 26px var(--display)}
     } catch (e) {
       $("sync").textContent = "";
       notice(e && e.code === "quota_exceeded"
-        ? "Bộ nhớ trình duyệt đầy hoặc đang bị chặn (chế độ riêng tư), chưa lưu được."
+        ? "Hết dung lượng lưu trữ, chưa lưu được."
         : "Chưa lưu được. Kiểm tra mạng rồi thử lại.");
     }
     clearTimeout(slow);
@@ -609,7 +780,7 @@ input.num{text-align:center;font:700 26px var(--display)}
     var last = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
     var text = function (v, s) { return { v: v, s: s === undefined ? 3 : s }; };
     var rows = [
-      [text("BẢNG CHẤM CÔNG THÁNG " + monthText(), 1)],
+      [text("BẢNG CHẤM CÔNG THÁNG " + monthText() + (window.SOCONG_WHO ? " - " + window.SOCONG_WHO : ""), 1)],
       [],
       ["Ngày", "Công", "Thành tiền", "Tiền ứng", "Ghi chú"].map(function (h) { return text(h, 2); })
     ];
@@ -699,7 +870,7 @@ input.num{text-align:center;font:700 26px var(--display)}
   }
   $("save-xlsx").addEventListener("click", async function () {
     try {
-      await downloads.save({ filename: "SoCong-" + monthKey(month) + ".xlsx", data: xlsx() });
+      await downloads.save({ filename: "SoCong-" + (window.SOCONG_FILE_PART ? window.SOCONG_FILE_PART + "-" : "") + monthKey(month) + ".xlsx", data: xlsx() });
     } catch (e) {
       if (!e || e.code !== "declined") notice("Không tải được file Excel. Hãy mở link bằng Safari rồi thử lại.");
     }
@@ -730,7 +901,7 @@ input.num{text-align:center;font:700 26px var(--display)}
   }
 
   async function connect() {
-    var unavailable = "Không mở được nơi lưu dữ liệu. Hãy đăng nhập Claude, rồi mở lại đường link này.";
+    var unavailable = "Không mở được nơi lưu dữ liệu. Hãy tải lại trang.";
     var fail = function (text) { notice(text); $("sync").textContent = ""; };
     try {
       if (!window.claude) { fail(unavailable); return; }
